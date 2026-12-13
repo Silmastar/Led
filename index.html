@@ -242,7 +242,7 @@ pre{margin:8px 0 0;max-height:240px;overflow:auto;padding:10px;border-radius:10p
     <pre id="log" aria-live="off"></pre>
   </details>
 
-  <p class="foot">Cette page ne contacte aucun serveur : tout passe directement entre ton téléphone et tes lumières, en Bluetooth. Version 1.</p>
+  <p class="foot">Cette page ne contacte aucun serveur : tout passe directement entre ton téléphone et tes lumières, en Bluetooth. Version 2 (lampe qui reste éteinte).</p>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -821,7 +821,7 @@ $('#forget').addEventListener('click', async () => {
   toast('Appareil oublié. Touche « Connecter » pour en choisir un.'); render();
 });
 $('#copyLog').addEventListener('click', async () => {
-  const text = 'Mes lumières v1 · ' + navigator.userAgent + '\n' + logLines.join('\n');
+  const text = 'Mes lumières v2 · ' + navigator.userAgent + '\n' + logLines.join('\n');
   try { await navigator.clipboard.writeText(text); toast('Journal copié.'); }
   catch (e) { const r = document.createRange(); r.selectNodeContents($('#log')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Sélectionné : fais « Copier ».'); }
 });
