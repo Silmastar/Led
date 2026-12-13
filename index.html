@@ -368,7 +368,7 @@ function hsv(h, s) {
   const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - s * Math.max(0, Math.min(k, 4 - k, 1)))); };
   return [f(5), f(3), f(1)];
 }
-const SWATCHES = [['Rouge', 0, 100], ['Orange', 30, 100], ['Jaune', 48, 100], ['Vert', 120, 100], ['Cyan', 182, 100],
+const SWATCHES = [['Rouge', 0, 100], ['Orange', 10, 100], ['Jaune', 48, 100], ['Vert', 120, 100], ['Cyan', 182, 100],
   ['Bleu', 225, 100], ['Violet', 275, 100], ['Rose', 325, 100], ['Blanc chaud', 30, 42], ['Blanc', 0, 0]];
 
 /* ---------- Journal et messages ---------- */
@@ -682,7 +682,7 @@ function render() {
 /* ---------- Événements ---------- */
 $('#swatches').innerHTML = SWATCHES.map(([name, h, s]) =>
   '<button type="button" class="sw" data-h="' + h + '" data-s="' + s + '" aria-label="' + name + '" title="' + name + '" style="background:rgb(' + hsv(h, s).join(' ') + ')"></button>').join('');
-$('#tries').innerHTML = [18, 26, 30, 35, 42].map((h, i) =>
+$('#tries').innerHTML = [4, 7, 10, 13, 16].map((h, i) =>
   '<button type="button" class="sw" data-h="' + h + '" data-s="100" aria-label="Orange ' + (i + 1) + '" title="Orange ' + (i + 1) + '" style="background:rgb(' + hsv(h, 100).join(' ') + ')">' + (i + 1) + '</button>').join('');
 $('#tries').addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) setColor(+b.dataset.h, +b.dataset.s); });
 $('#swatches').addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) setColor(+b.dataset.h, +b.dataset.s); });
