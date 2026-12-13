@@ -403,7 +403,7 @@ function toast(msg) {
   el.textContent = fr(msg);
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 4200);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 7000);
 }
 function errText(e, noun) {
   const m = (e && e.message) || '';
@@ -416,7 +416,7 @@ function errText(e, noun) {
   if (e.name === 'SecurityError') return 'Bluetooth refusé pour cette page. Ouvre-la dans Chrome, depuis son adresse https.';
   if (e.name === 'NotAllowedError') return 'Autorisation Bluetooth refusée. Autorise « Appareils à proximité » pour Chrome.';
   if (e.name === 'TimeoutError') return noun[0].toUpperCase() + noun.slice(1) + ' ne répond pas. Rapproche-toi et réessaie.';
-  if (e.name === 'NetworkError') return 'Connexion impossible. Force l’arrêt de l’appli officielle, rapproche-toi, puis réessaie.';
+  if (e.name === 'NetworkError') return noun[0].toUpperCase() + noun.slice(1) + ' n’a pas répondu. Touche « Connecter » et choisis-la dans la liste. Si ça recommence, vérifie que l’appli officielle est fermée.';
   return 'Problème Bluetooth : ' + (m || e.name);
 }
 
@@ -454,6 +454,7 @@ class Link {
       }
     }
     log('Choisi : ' + (dev.name || '(sans nom)'));
+    this.fromMemory = false;
     this.adopt(dev);
     this.wanted = true;
     await this.open();
@@ -466,6 +467,8 @@ class Link {
       for (let i = 0; i < 3; i++) {
         if (!this.wanted) { err = err || new Error('annulé'); break; }
         try {
+          // Appareil retrouvé en mémoire (ou essai précédent raté) : Chrome doit d'abord « l'entendre » avant de s'y connecter.
+          if (this.fromMemory || i > 0) await this.listen(8000);
           const server = await withTimeout(this.device.gatt.connect(), 12000);
           const svc = await server.getPrimaryService(this.cfg.service);
           this.ch = await svc.getCharacteristic(this.cfg.write);
@@ -495,6 +498,20 @@ class Link {
       }
     } finally { this.opening = false; }
     throw err;
+  }
+  async listen(ms) {
+    const dev = this.device;
+    if (!dev || !dev.watchAdvertisements || dev.gatt.connected) return;
+    const ac = new AbortController();
+    try {
+      await new Promise((ok, ko) => {
+        const t = setTimeout(() => ko(new Error('pas entendue')), ms);
+        dev.addEventListener('advertisementreceived', () => { clearTimeout(t); ok(); }, { once: true });
+        dev.watchAdvertisements({ signal: ac.signal }).catch(e => { clearTimeout(t); ko(e); });
+      });
+      log('Appareil entendu');
+    } catch (e) { log('Écoute : ' + (e.name || '') + ' ' + (e.message || '')); }
+    finally { ac.abort(); }
   }
   fail(e) { this.autoBack = !e && this.wanted; this.wanted = false; this.ch = null; this.set('off'); if (e) toast(errText(e, this.cfg.noun)); }
   onDrop() {
@@ -835,7 +852,7 @@ document.addEventListener('visibilitychange', () => {
       const known = await navigator.bluetooth.getDevices();
       for (const k of ['strip', 'lamp']) {
         const dev = known.find(x => x.id && x.id === S[k].devId);
-        if (dev) { L[k].adopt(dev); L[k].wanted = true; L[k].open().catch(() => L[k].fail()); }
+        if (dev) { L[k].adopt(dev); L[k].fromMemory = true; L[k].wanted = true; L[k].open().catch(() => L[k].fail()); }
       }
       render();
     } catch (e) { /* fonction absente ou refusée */ }
