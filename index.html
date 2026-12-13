@@ -64,7 +64,15 @@ button{font:inherit;color:inherit}
 /* Panneaux */
 .panel{margin-top:14px;padding:16px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}
 .swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
-.tries .sw,#tries .sw{color:#000;font-weight:700;font-size:18px}
+.sub{font-size:15px;font-weight:650;margin:4px 0 10px}
+.mine:empty{display:none}
+.mine.del .sw{position:relative}
+.mine.del .sw::after{content:"✕";position:absolute;inset:0;display:grid;place-items:center;font-size:20px;font-weight:700;color:#000;background:rgb(255 255 255/.55);border-radius:50%}
+.row2{display:flex;gap:10px;margin-bottom:16px}
+.row2 .btn{min-height:46px;font-size:15px}
+.wheel{position:relative;width:100%;max-width:340px;aspect-ratio:1;margin:6px auto 4px;touch-action:none;cursor:crosshair}
+.wheel canvas{width:100%;height:100%;display:block;border-radius:50%}
+.wheel i{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;border:3px solid #fff;box-shadow:0 0 0 2px #0c0e13,0 2px 8px rgb(0 0 0/.6);pointer-events:none}
 .sw{aspect-ratio:1;min-height:44px;border-radius:50%;border:2px solid transparent;cursor:pointer;box-shadow:inset 0 0 0 1px rgb(255 255 255/.12)}
 .sw[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px var(--bg) inset}
 .field{display:block;margin-top:12px}
@@ -161,8 +169,13 @@ pre{margin:8px 0 0;max-height:240px;overflow:auto;padding:10px;border-radius:10p
   <section class="panel" aria-labelledby="h-color">
     <h2 id="h-color">Couleur</h2>
     <div class="swatches" id="swatches"></div>
-    <p class="hint">Essais d’orange : touche-les un par un, et dis-moi le numéro du plus bel orange.</p>
-    <div class="swatches" id="tries"></div>
+    <h3 class="sub">Mes couleurs</h3>
+    <div class="swatches mine" id="mine"></div>
+    <div class="row2">
+      <button class="btn" id="saveColor" type="button">Enregistrer cette couleur</button>
+      <button class="btn small" id="delMode" type="button" hidden>Retirer</button>
+    </div>
+    <div class="wheel" id="wheel"><canvas id="wheelCv" aria-label="Roue de couleur : fais glisser ton doigt pour choisir"></canvas><i id="wheelDot"></i></div>
     <label class="field"><span>Teinte</span><input type="range" id="hue" min="0" max="359" step="1"></label>
     <label class="field"><span>Saturation <output id="satOut"></output></span><input type="range" id="sat" min="0" max="100" step="1"></label>
   </section>
@@ -358,8 +371,10 @@ const DEF = {
 let S;
 try {
   const raw = JSON.parse(localStorage.getItem(STORE) || '{}');
-  S = { tab: raw.tab === 'lamp' ? 'lamp' : 'strip', strip: { ...DEF.strip, ...(raw.strip || {}) }, lamp: { ...DEF.lamp, ...(raw.lamp || {}) } };
-} catch (e) { S = JSON.parse(JSON.stringify(DEF)); }
+  S = { tab: raw.tab === 'lamp' ? 'lamp' : 'strip', strip: { ...DEF.strip, ...(raw.strip || {}) }, lamp: { ...DEF.lamp, ...(raw.lamp || {}) }, seeded: !!raw.seeded, mine: Array.isArray(raw.mine) ? raw.mine.filter(c => Array.isArray(c) && c.length === 2).slice(0, 20) : [] };
+} catch (e) { S = JSON.parse(JSON.stringify(DEF)); S.mine = []; }
+/* Une seule fois : les deux oranges choisis lors des essais rejoignent « Mes couleurs ». */
+if (!S.seeded) { for (const c of [[7, 100], [4, 100]]) if (!S.mine.some(([h, s]) => h === c[0] && s === c[1])) S.mine.unshift(c); S.seeded = true; }
 const save = () => { try { localStorage.setItem(STORE, JSON.stringify(S)); } catch (e) { /* stockage indisponible : on continue sans */ } };
 
 /* ---------- Couleurs ---------- */
@@ -368,7 +383,7 @@ function hsv(h, s) {
   const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - s * Math.max(0, Math.min(k, 4 - k, 1)))); };
   return [f(5), f(3), f(1)];
 }
-const SWATCHES = [['Rouge', 0, 100], ['Orange', 10, 100], ['Jaune', 48, 100], ['Vert', 120, 100], ['Cyan', 182, 100],
+const SWATCHES = [['Rouge', 0, 100], ['Orange', 9, 100], ['Jaune', 48, 100], ['Vert', 120, 100], ['Cyan', 182, 100],
   ['Bleu', 225, 100], ['Violet', 275, 100], ['Rose', 325, 100], ['Blanc chaud', 30, 42], ['Blanc', 0, 0]];
 
 /* ---------- Journal et messages ---------- */
@@ -644,7 +659,17 @@ function render() {
   $('#cap').textContent = fr((on ? '' : 'Dernier réglage · ') + (!d.on ? 'Éteinte' : fx ? fx.title + ' · ' + fx.sub : 'Couleur fixe · ' + d.bri + ' %'));
 
   // Couleur
-  document.querySelectorAll('.sw').forEach(b => b.setAttribute('aria-pressed', String(d.mode === 'color' && +b.dataset.h === d.h && +b.dataset.s === d.s)));
+  document.querySelectorAll('#swatches .sw').forEach(b => b.setAttribute('aria-pressed', String(d.mode === 'color' && +b.dataset.h === d.h && +b.dataset.s === d.s)));
+  $('#mine').innerHTML = S.mine.map(([h, s], i) => '<button type="button" class="sw" data-i="' + i + '" data-h="' + h + '" data-s="' + s + '" aria-label="Ma couleur ' + (i + 1) + '" style="background:rgb(' + hsv(h, s).join(' ') + ')"></button>').join('');
+  $('#mine').classList.toggle('del', delMode && S.mine.length > 0);
+  $('#delMode').hidden = !S.mine.length;
+  $('#delMode').textContent = delMode && S.mine.length ? 'Terminé' : 'Retirer';
+  $('#saveColor').disabled = S.mine.length >= 20;
+  document.querySelectorAll('#mine .sw').forEach(b => b.setAttribute('aria-pressed', String(!delMode && d.mode === 'color' && +b.dataset.h === d.h && +b.dataset.s === d.s)));
+  const wr = $('#wheel').clientWidth / 2, a = d.h * Math.PI / 180;
+  $('#wheelDot').style.left = (wr + Math.sin(a) * wr * d.s / 100) + 'px';
+  $('#wheelDot').style.top = (wr - Math.cos(a) * wr * d.s / 100) + 'px';
+  $('#wheelDot').style.background = 'rgb(' + rgb.join(' ') + ')';
   const hue = $('#hue'), sat = $('#sat');
   hue.value = d.h; sat.value = d.s;
   hue.style.setProperty('--track', 'linear-gradient(90deg,' + [0, 60, 120, 180, 240, 300, 359].map(h => 'rgb(' + hsv(h, Math.max(d.s, 35)).join(' ') + ')').join(',') + ')');
@@ -682,10 +707,42 @@ function render() {
 /* ---------- Événements ---------- */
 $('#swatches').innerHTML = SWATCHES.map(([name, h, s]) =>
   '<button type="button" class="sw" data-h="' + h + '" data-s="' + s + '" aria-label="' + name + '" title="' + name + '" style="background:rgb(' + hsv(h, s).join(' ') + ')"></button>').join('');
-$('#tries').innerHTML = [4, 7, 10, 13, 16].map((h, i) =>
-  '<button type="button" class="sw" data-h="' + h + '" data-s="100" aria-label="Orange ' + (i + 1) + '" title="Orange ' + (i + 1) + '" style="background:rgb(' + hsv(h, 100).join(' ') + ')">' + (i + 1) + '</button>').join('');
-$('#tries').addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) setColor(+b.dataset.h, +b.dataset.s); });
 $('#swatches').addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) setColor(+b.dataset.h, +b.dataset.s); });
+let delMode = false;
+$('#saveColor').addEventListener('click', () => {
+  const d = cur();
+  if (!S.mine.some(([h, s]) => h === d.h && s === d.s) && S.mine.length < 20) S.mine.push([d.h, d.s]);
+  delMode = false; save(); render();
+});
+$('#delMode').addEventListener('click', () => { delMode = !delMode; render(); });
+$('#mine').addEventListener('click', e => {
+  const b = e.target.closest('.sw'); if (!b) return;
+  if (delMode) { S.mine.splice(+b.dataset.i, 1); if (!S.mine.length) delMode = false; save(); render(); }
+  else setColor(+b.dataset.h, +b.dataset.s);
+});
+function drawWheel() {
+  const cv = $('#wheelCv'), n = Math.round($('#wheel').clientWidth * Math.min(window.devicePixelRatio || 1, 2));
+  if (!n || cv.width === n) return;
+  cv.width = cv.height = n;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(n, n), r = n / 2;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const dx = x + .5 - r, dy = y + .5 - r, dist = Math.hypot(dx, dy) / r;
+    if (dist > 1) continue;
+    const h = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360, c = hsv(h, dist * 100), o = (y * n + x) * 4;
+    img.data[o] = c[0]; img.data[o + 1] = c[1]; img.data[o + 2] = c[2]; img.data[o + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function wheelPick(e) {
+  const b = $('#wheel').getBoundingClientRect(), r = b.width / 2;
+  const dx = e.clientX - b.left - r, dy = e.clientY - b.top - r;
+  const h = Math.round(((Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360) * 10) / 10;
+  const s = Math.min(100, Math.round(Math.hypot(dx, dy) / r * 100));
+  setColor(h, s);
+}
+$('#wheel').addEventListener('pointerdown', e => { $('#wheel').setPointerCapture(e.pointerId); wheelPick(e); e.preventDefault(); });
+$('#wheel').addEventListener('pointermove', e => { if ($('#wheel').hasPointerCapture(e.pointerId)) wheelPick(e); });
+window.addEventListener('resize', () => { drawWheel(); render(); });
 $('#hue').addEventListener('input', e => setColor(+e.target.value, cur().s));
 $('#sat').addEventListener('input', e => setColor(cur().h, +e.target.value));
 $('#bri').addEventListener('input', e => { const d = cur(); d.bri = +e.target.value; save(); turnOnIfOff(); CMD[S.tab].bri(); render(); });
@@ -753,7 +810,7 @@ document.addEventListener('visibilitychange', () => {
 
 /* ---------- Démarrage ---------- */
 (async () => {
-  render();
+  drawWheel(); render();
   const banner = $('#banner');
   if (!navigator.bluetooth) {
     banner.textContent = window.isSecureContext
