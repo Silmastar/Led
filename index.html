@@ -64,6 +64,7 @@ button{font:inherit;color:inherit}
 /* Panneaux */
 .panel{margin-top:14px;padding:16px;border-radius:18px;background:var(--panel);border:1px solid var(--line)}
 .swatches{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.tries .sw,#tries .sw{color:#000;font-weight:700;font-size:18px}
 .sw{aspect-ratio:1;min-height:44px;border-radius:50%;border:2px solid transparent;cursor:pointer;box-shadow:inset 0 0 0 1px rgb(255 255 255/.12)}
 .sw[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 3px var(--bg) inset}
 .field{display:block;margin-top:12px}
@@ -160,6 +161,8 @@ pre{margin:8px 0 0;max-height:240px;overflow:auto;padding:10px;border-radius:10p
   <section class="panel" aria-labelledby="h-color">
     <h2 id="h-color">Couleur</h2>
     <div class="swatches" id="swatches"></div>
+    <p class="hint">Essais d’orange : touche-les un par un, et dis-moi le numéro du plus bel orange.</p>
+    <div class="swatches" id="tries"></div>
     <label class="field"><span>Teinte</span><input type="range" id="hue" min="0" max="359" step="1"></label>
     <label class="field"><span>Saturation <output id="satOut"></output></span><input type="range" id="sat" min="0" max="100" step="1"></label>
   </section>
@@ -365,7 +368,7 @@ function hsv(h, s) {
   const f = n => { const k = (n + h / 60) % 6; return Math.round(255 * (1 - s * Math.max(0, Math.min(k, 4 - k, 1)))); };
   return [f(5), f(3), f(1)];
 }
-const SWATCHES = [['Rouge', 0, 100], ['Orange', 22, 100], ['Jaune', 48, 100], ['Vert', 120, 100], ['Cyan', 182, 100],
+const SWATCHES = [['Rouge', 0, 100], ['Orange', 30, 100], ['Jaune', 48, 100], ['Vert', 120, 100], ['Cyan', 182, 100],
   ['Bleu', 225, 100], ['Violet', 275, 100], ['Rose', 325, 100], ['Blanc chaud', 30, 42], ['Blanc', 0, 0]];
 
 /* ---------- Journal et messages ---------- */
@@ -679,6 +682,9 @@ function render() {
 /* ---------- Événements ---------- */
 $('#swatches').innerHTML = SWATCHES.map(([name, h, s]) =>
   '<button type="button" class="sw" data-h="' + h + '" data-s="' + s + '" aria-label="' + name + '" title="' + name + '" style="background:rgb(' + hsv(h, s).join(' ') + ')"></button>').join('');
+$('#tries').innerHTML = [18, 26, 30, 35, 42].map((h, i) =>
+  '<button type="button" class="sw" data-h="' + h + '" data-s="100" aria-label="Orange ' + (i + 1) + '" title="Orange ' + (i + 1) + '" style="background:rgb(' + hsv(h, 100).join(' ') + ')">' + (i + 1) + '</button>').join('');
+$('#tries').addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) setColor(+b.dataset.h, +b.dataset.s); });
 $('#swatches').addEventListener('click', e => { const b = e.target.closest('.sw'); if (b) setColor(+b.dataset.h, +b.dataset.s); });
 $('#hue').addEventListener('input', e => setColor(+e.target.value, cur().s));
 $('#sat').addEventListener('input', e => setColor(cur().h, +e.target.value));
