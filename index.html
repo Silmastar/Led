@@ -468,7 +468,7 @@ class Link {
         if (!this.wanted) { err = err || new Error('annulé'); break; }
         try {
           // Appareil retrouvé en mémoire (ou essai précédent raté) : Chrome doit d'abord « l'entendre » avant de s'y connecter.
-          if (this.fromMemory || i > 0) await this.listen(8000);
+          if (this.fromMemory || i > 0) await this.listen(5000);
           const server = await withTimeout(this.device.gatt.connect(), 12000);
           const svc = await server.getPrimaryService(this.cfg.service);
           this.ch = await svc.getCharacteristic(this.cfg.write);
@@ -852,7 +852,7 @@ document.addEventListener('visibilitychange', () => {
       const known = await navigator.bluetooth.getDevices();
       for (const k of ['strip', 'lamp']) {
         const dev = known.find(x => x.id && x.id === S[k].devId);
-        if (dev) { L[k].adopt(dev); L[k].fromMemory = true; L[k].wanted = true; L[k].open().catch(() => L[k].fail()); }
+        if (dev) { L[k].adopt(dev); L[k].fromMemory = true; L[k].wanted = true; L[k].open().catch(() => { L[k].forceChooser = true; L[k].fail(); }); }
       }
       render();
     } catch (e) { /* fonction absente ou refusée */ }
