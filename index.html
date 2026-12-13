@@ -496,7 +496,7 @@ class Link {
     } finally { this.opening = false; }
     throw err;
   }
-  fail(e) { this.wanted = false; this.ch = null; this.set('off'); if (e) toast(errText(e, this.cfg.noun)); }
+  fail(e) { this.autoBack = !e && this.wanted; this.wanted = false; this.ch = null; this.set('off'); if (e) toast(errText(e, this.cfg.noun)); }
   onDrop() {
     this.ch = null;
     log('Connexion perdue avec ' + (this.device && this.device.name || 'l’appareil'));
@@ -505,7 +505,7 @@ class Link {
     if (document.visibilityState === 'visible') this.reconnectSoon();
   }
   reconnectSoon() {
-    const delay = [800, 2500, 6000][this.retry];
+    const delay = [800, 2000, 4000, 6000, 9000, 12000, 15000][this.retry];
     if (delay === undefined) { this.retry = 0; this.fail(); toast('Connexion perdue avec ' + this.cfg.noun + '. Touche « Reconnecter ».'); return; }
     this.retry++;
     setTimeout(() => {
@@ -557,7 +557,7 @@ class Link {
     } finally { this.busy = false; }
   }
   disconnect() {
-    this.wanted = false; this.q.clear();
+    this.wanted = false; this.autoBack = false; this.q.clear();
     try { if (this.device && this.device.gatt.connected) this.device.gatt.disconnect(); } catch (e) { /* rien */ }
     this.ch = null; this.set('off');
   }
@@ -805,7 +805,13 @@ $('#inspect').addEventListener('click', async () => {
 });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  for (const link of Object.values(L)) if (link.wanted && link.device && !link.device.gatt.connected && !link.opening) { link.retry = 0; link.open().catch(() => link.reconnectSoon()); }
+  for (const link of Object.values(L)) {
+    // Retour sur la page : on se reconnecte seul, y compris si la dernière tentative avait abandonné.
+    if (!link.device || link.opening || link.device.gatt.connected) continue;
+    if (!link.wanted && !link.autoBack) continue;
+    log('Retour sur la page : reconnexion automatique');
+    link.wanted = true; link.retry = 0; link.open().catch(() => { if (link.wanted) link.reconnectSoon(); });
+  }
 });
 
 /* ---------- Démarrage ---------- */
