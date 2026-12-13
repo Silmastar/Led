@@ -242,7 +242,7 @@ pre{margin:8px 0 0;max-height:240px;overflow:auto;padding:10px;border-radius:10p
     <pre id="log" aria-live="off"></pre>
   </details>
 
-  <p class="foot">Cette page ne contacte aucun serveur : tout passe directement entre ton téléphone et tes lumières, en Bluetooth. Version 2 (lampe qui reste éteinte).</p>
+  <p class="foot">Cette page ne contacte aucun serveur : tout passe directement entre ton téléphone et tes lumières, en Bluetooth. Version 3 (lampe qui reste éteinte).</p>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -533,6 +533,9 @@ class Link {
     this.ch = null;
     log('Connexion perdue avec ' + (this.device && this.device.name || 'l’appareil'));
     if (!this.wanted) { this.set('off'); return; }
+    // La lampe coupe le Bluetooth quand on l'éteint, et se rallume à chaque reconnexion :
+    // éteinte, on la laisse tranquille. Elle se reconnecte quand on touche « Allumer la lampe ».
+    if (this.key === 'lamp' && !S.lamp.on) { this.wanted = false; this.autoBack = false; this.set('off'); log('Lampe éteinte : pas de reconnexion automatique'); return; }
     this.set('busy');
     if (document.visibilityState === 'visible') this.reconnectSoon();
   }
@@ -670,7 +673,7 @@ function render() {
   const on = link.state === 'on';
   $('#connect').hidden = on;
   $('#connect').disabled = link.state === 'busy';
-  $('#connect').textContent = link.state === 'busy' ? 'Connexion…' : link.device && !link.forceChooser ? 'Reconnecter ' + noun : 'Connecter ' + noun;
+  $('#connect').textContent = link.state === 'busy' ? 'Connexion…' : key === 'lamp' && !d.on && link.device ? 'Allumer la lampe' : link.device && !link.forceChooser ? 'Reconnecter ' + noun : 'Connecter ' + noun;
   $('#power').hidden = !on; $('#disconnect').hidden = !on;
   $('#power').setAttribute('aria-pressed', String(d.on));
   $('#power span').textContent = d.on ? 'Éteindre' : 'Allumer';
@@ -799,6 +802,7 @@ $('#testRed').addEventListener('click', () => setColor(0, 100));
 
 async function connectFlow(all) {
   const link = L[S.tab];
+  if (link.key === 'lamp' && !S.lamp.on) { S.lamp.on = true; save(); }
   try {
     if (link.device && !all && !link.forceChooser) {
       link.wanted = true;
@@ -821,7 +825,7 @@ $('#forget').addEventListener('click', async () => {
   toast('Appareil oublié. Touche « Connecter » pour en choisir un.'); render();
 });
 $('#copyLog').addEventListener('click', async () => {
-  const text = 'Mes lumières v2 · ' + navigator.userAgent + '\n' + logLines.join('\n');
+  const text = 'Mes lumières v3 · ' + navigator.userAgent + '\n' + logLines.join('\n');
   try { await navigator.clipboard.writeText(text); toast('Journal copié.'); }
   catch (e) { const r = document.createRange(); r.selectNodeContents($('#log')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Sélectionné : fais « Copier ».'); }
 });
@@ -851,6 +855,7 @@ document.addEventListener('visibilitychange', () => {
     // Retour sur la page : on se reconnecte seul, y compris si la dernière tentative avait abandonné.
     if (!link.device || link.opening || link.device.gatt.connected) continue;
     if (!link.wanted && !link.autoBack) continue;
+    if (link.key === 'lamp' && !S.lamp.on) continue;
     log('Retour sur la page : reconnexion automatique');
     link.wanted = true; link.retry = 0; link.open().catch(() => { if (link.wanted) link.reconnectSoon(); });
   }
@@ -877,7 +882,7 @@ document.addEventListener('visibilitychange', () => {
       const known = await navigator.bluetooth.getDevices();
       for (const k of ['strip', 'lamp']) {
         const dev = known.find(x => x.id && x.id === S[k].devId);
-        if (dev) { L[k].adopt(dev); L[k].fromMemory = true; L[k].wanted = true; L[k].open().catch(() => { L[k].forceChooser = true; L[k].fail(); }); }
+        if (dev) { L[k].adopt(dev); L[k].fromMemory = true; if (k === 'lamp' && !S.lamp.on) continue; L[k].wanted = true; L[k].open().catch(() => { L[k].forceChooser = true; L[k].fail(); }); }
       }
       render();
     } catch (e) { /* fonction absente ou refusée */ }
